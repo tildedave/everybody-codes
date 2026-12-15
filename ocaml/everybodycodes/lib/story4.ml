@@ -515,111 +515,34 @@ let isolated_point_counts problem =
   let color_counts = Hashtbl.create (module Bool) in
   for x = 0 to problem.width - 1 do
     for y = 0 to problem.height - 1 do
-      if equal_int y 0 then current_color := !top_color;
+      if equal_int y 0 then begin
+        (* Stdio.printf "starting x = %d with color = %b\n" x !current_color; *)
+        current_color := !top_color
+      end;
       if
         is_horizontal_start (x, y)
         && is_horizontal_start (x, y + 1)
         && is_vertical_start (x, y)
         && is_vertical_start (x + 1, y)
       then begin
-        Stdio.printf "isolated (%d, %d) (%d, %d) - color %b\n" x y (x + 1)
-          (y + 1) !current_color;
+        (* Stdio.printf "isolated (%d, %d) (%d, %d) - color %b\n" x y (x + 1)
+          (y + 1) !current_color; *)
         Hashtbl.update color_counts (not !current_color) ~f:(function
           | None -> 1
           | Some n -> n + 1)
       end;
-      if is_horizontal_start (x, y) then current_color := not !current_color
+      if is_horizontal_start (x, y + 1) then current_color := not !current_color
     done;
-    if is_vertical_start (x, 0) then begin
-      Stdio.printf "switching top color (%d, %d)\n" x 0;
+    if is_vertical_start (x + 1, 0) then begin
+      (* Stdio.printf "switching top color (%d, %d)\n" x 0; *)
       top_color := not !top_color
     end
   done;
-  Stdio.printf "final counts = true -> %d, false -> %d\n"
+  (* Stdio.printf "final counts = true -> %d, false -> %d\n"
     (Hashtbl.find_exn color_counts true)
-    (Hashtbl.find_exn color_counts false);
+    (Hashtbl.find_exn color_counts false); *)
   List.max_elt (Hashtbl.data color_counts) ~compare:Int.compare
   |> Option.value_exn
-
-(* part 2 is just flood fill where we assign for every square a region number *)
-(* isolated squares have a region number but it's based on their neighbors *)
-(* we can just *)
-
-let is_valid_coord problem (x, y) =
-  0 <= x && x < problem.width && 0 <= y && y < problem.height
-
-let neighbors_with_stitches (x, y) problem ~h_stitches ~v_stitches =
-  [
-    ((x, y - 1), is_stitched h_stitches.(y).(x));
-    ((x, y + 1), is_stitched h_stitches.(y + 1).(x));
-    ((x - 1, y), is_stitched v_stitches.(x).(y));
-    ((x + 1, y), is_stitched v_stitches.(x + 1).(y));
-  ]
-  |> List.filter ~f:(fun (coord, _) -> is_valid_coord problem coord)
-
-let other_region b = match b with true -> false | false -> true
-
-module IntPairWithColor = struct
-  type t = (int * int) * bool [@@deriving compare, sexp_of]
-end
-
-module IntPairWithColor_Comparator = struct
-  include IntPairWithColor
-  include Base.Comparator.Make (IntPairWithColor)
-end
-
-let _isolated_point_counts problem =
-  let all_coords =
-    List.concat
-      (List.init problem.width ~f:(fun x ->
-           List.init problem.height ~f:(fun y -> (x, y))))
-  in
-  let h_stitches, v_stitches =
-    (horizontal_stitches problem, vertical_stitches problem)
-  in
-  (* ok so we've assigned every coord a "region" now, but we haven't painted
-     the regions the two different colors *)
-  (* we can just paint the nodes one at a time *)
-  let region_painting =
-    let rec paint_region painting unvisited_nodes =
-      match Set.choose unvisited_nodes with
-      | None -> painting
-      | Some (coord, color) ->
-          if Map.mem painting coord then
-            paint_region painting (Set.remove unvisited_nodes (coord, color))
-          else
-            paint_region
-              (Map.add_exn painting ~key:coord ~data:color)
-              (List.fold
-                 ~init:(Set.remove unvisited_nodes (coord, color))
-                 ~f:(fun unvisited_nodes (other_coord, crosses_stitch) ->
-                   if crosses_stitch then
-                     Set.add unvisited_nodes (other_coord, other_region color)
-                   else Set.add unvisited_nodes (other_coord, color))
-                 (neighbors_with_stitches coord problem ~h_stitches ~v_stitches))
-    in
-    paint_region
-      (Map.empty (module IntPair_Comparator))
-      (Set.singleton
-         (module IntPairWithColor_Comparator)
-         (List.hd_exn all_coords, true))
-  in
-  (* finally take all isolated points and count their regions *)
-  let region_counts =
-    all_coords
-    |> List.filter ~f:(is_isolated ~h_stitches ~v_stitches)
-    |> List.fold
-         ~init:(Map.empty (module Bool))
-         ~f:(fun counts coord ->
-           match Map.find region_painting coord with
-           | None -> counts
-           | Some b ->
-               Map.update counts b ~f:(fun no ->
-                   match no with None -> 1 | Some n -> n + 1))
-  in
-  Map.fold region_counts ~init:0 ~f:(fun ~key:_ ~data m ->
-      (* Stdio.printf "region has size %d\n" data; *)
-      max m data)
 
 let%test_unit "isolated point counts" =
   [%test_eq: int] 15
@@ -631,7 +554,7 @@ let%test_unit "isolated point counts" =
            "horizontal-offsets=10011";
            "vertical-offsets=11011";
          ])
-(*
+
 let%test_unit "isolated point counts (2)" =
   [%test_eq: int] 7
     (isolated_point_counts
@@ -652,7 +575,7 @@ let%test_unit "isolated point counts (3)" =
            "height=70";
            "horizontal-offsets=111101111101101111000100100110";
            "vertical-offsets=110100001110111011101000001111";
-         ]) *)
+         ])
 
 let quest3part2 l = isolated_point_counts @@ parse_problem_part3 l
 
