@@ -342,23 +342,6 @@ type part3problem = {
 }
 [@@deriving compare, sexp_of, show]
 
-let parse_problem_part3 lines =
-  let after_equals s = List.nth_exn (String.split s ~on:'=') 1 in
-  {
-    width = List.nth_exn lines 0 |> after_equals |> Int.of_string;
-    height = List.nth_exn lines 1 |> after_equals |> Int.of_string;
-    horizontal_offsets =
-      List.nth_exn lines 2 |> after_equals |> String.to_list
-      |> List.map ~f:(fun ch ->
-          match ch with '0' -> 0 | '1' -> 1 | _ -> failwith "invalid")
-      |> Array.of_list;
-    vertical_offsets =
-      List.nth_exn lines 3 |> after_equals |> String.to_list
-      |> List.map ~f:(fun ch ->
-          match ch with '0' -> 0 | '1' -> 1 | _ -> failwith "invalid")
-      |> Array.of_list;
-  }
-
 (* offset 0 --> 1 0 1 0 1 0 1 0 1
    offset 1 --> 0 1 0 1 0 1 0 1 0 ... *)
 (* part 2 is the same as part 1 but we can keep track of colors by observing
@@ -397,6 +380,23 @@ let%test_unit "num_isolated" =
          vertical_offsets = [| 1; 1; 0; 1; 1 |];
        })
 
+let parse_problem_part3 lines =
+  let after_equals s = List.nth_exn (String.split s ~on:'=') 1 in
+  {
+    width = List.nth_exn lines 0 |> after_equals |> Int.of_string;
+    height = List.nth_exn lines 1 |> after_equals |> Int.of_string;
+    horizontal_offsets =
+      List.nth_exn lines 2 |> after_equals |> String.to_list
+      |> List.map ~f:(fun ch ->
+          match ch with '0' -> 0 | '1' -> 1 | _ -> failwith "invalid")
+      |> Array.of_list;
+    vertical_offsets =
+      List.nth_exn lines 3 |> after_equals |> String.to_list
+      |> List.map ~f:(fun ch ->
+          match ch with '0' -> 0 | '1' -> 1 | _ -> failwith "invalid")
+      |> Array.of_list;
+  }
+
 let quest3part1 l = num_isolated @@ parse_problem_part3 l
 
 let%test_unit "quest3part1" =
@@ -413,44 +413,45 @@ let%test_unit "quest3part1" =
 (* we will walk down (increasing y), then increase x *)
 (* when we increase x, we need to check if it crossed a stitch *)
 (* likely there are simpler ways to do these checks, sigh *)
-
-(* part 3 needs us to memoize this via cycles *)
-
-let is_horizontal_start problem (x, y) =
-  let hlen = Array.length problem.horizontal_offsets in
-  equal_int (x % 2) problem.horizontal_offsets.(y % hlen)
-
-let is_vertical_start problem (x, y) =
-  let vlen = Array.length problem.vertical_offsets in
-  equal_int (y % 2) problem.vertical_offsets.(x % vlen)
-
-let isolated_points_vertical problem x starting_color =
-  let current_color = ref starting_color in
-  let color_counts = Hashtbl.create (module Bool) in
-  for y = 0 to problem.height - 1 do
-    if
-      is_horizontal_start problem (x, y)
-      && is_horizontal_start problem (x, y + 1)
-      && is_vertical_start problem (x, y)
-      && is_vertical_start problem (x + 1, y)
-    then
-      Hashtbl.update color_counts (not !current_color) ~f:(function
-        | None -> 1
-        | Some n -> n + 1);
-    if is_horizontal_start problem (x, y + 1) then
-      current_color := not !current_color
-  done;
-  color_counts
-
 let isolated_point_counts problem =
+  let hlen, vlen =
+    ( Array.length problem.horizontal_offsets,
+      Array.length problem.vertical_offsets )
+  in
+  let is_horizontal_start (x, y) =
+    equal_int (x % 2) problem.horizontal_offsets.(y % hlen)
+  in
+  let is_vertical_start (x, y) =
+    equal_int (y % 2) problem.vertical_offsets.(x % vlen)
+  in
   (* say starting color is false, sure. *)
   let top_color = ref false in
+  let current_color = ref false in
   let color_counts = Hashtbl.create (module Bool) in
   for x = 0 to problem.width - 1 do
-    Hashtbl.merge_into ~src:(isolated_points_vertical problem x !top_color)
-      ~dst:color_counts ~f:(fun ~key:_ n o ->
-        match o with None -> Set_to n | Some m -> Set_to (n + m));
-    if is_vertical_start problem (x + 1, 0) then top_color := not !top_color
+    for y = 0 to problem.height - 1 do
+      if equal_int y 0 then begin
+        (* Stdio.printf "starting x = %d with color = %b\n" x !current_color; *)
+        current_color := !top_color
+      end;
+      if
+        is_horizontal_start (x, y)
+        && is_horizontal_start (x, y + 1)
+        && is_vertical_start (x, y)
+        && is_vertical_start (x + 1, y)
+      then begin
+        (* Stdio.printf "isolated (%d, %d) (%d, %d) - color %b\n" x y (x + 1)
+          (y + 1) !current_color; *)
+        Hashtbl.update color_counts (not !current_color) ~f:(function
+          | None -> 1
+          | Some n -> n + 1)
+      end;
+      if is_horizontal_start (x, y + 1) then current_color := not !current_color
+    done;
+    if is_vertical_start (x + 1, 0) then begin
+      (* Stdio.printf "switching top color (%d, %d)\n" x 0; *)
+      top_color := not !top_color
+    end
   done;
   (* Stdio.printf "final counts = true -> %d, false -> %d\n"
     (Hashtbl.find_exn color_counts true)
