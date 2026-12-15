@@ -342,6 +342,23 @@ type part3problem = {
 }
 [@@deriving compare, sexp_of, show]
 
+let parse_problem_part3 lines =
+  let after_equals s = List.nth_exn (String.split s ~on:'=') 1 in
+  {
+    width = List.nth_exn lines 0 |> after_equals |> Int.of_string;
+    height = List.nth_exn lines 1 |> after_equals |> Int.of_string;
+    horizontal_offsets =
+      List.nth_exn lines 2 |> after_equals |> String.to_list
+      |> List.map ~f:(fun ch ->
+          match ch with '0' -> 0 | '1' -> 1 | _ -> failwith "invalid")
+      |> Array.of_list;
+    vertical_offsets =
+      List.nth_exn lines 3 |> after_equals |> String.to_list
+      |> List.map ~f:(fun ch ->
+          match ch with '0' -> 0 | '1' -> 1 | _ -> failwith "invalid")
+      |> Array.of_list;
+  }
+
 (* offset 0 --> 1 0 1 0 1 0 1 0 1
    offset 1 --> 0 1 0 1 0 1 0 1 0 ... *)
 (* part 2 is the same as part 1 but we can keep track of colors by observing
@@ -379,23 +396,6 @@ let%test_unit "num_isolated" =
          horizontal_offsets = [| 1; 0; 0; 1; 1 |];
          vertical_offsets = [| 1; 1; 0; 1; 1 |];
        })
-
-let parse_problem_part3 lines =
-  let after_equals s = List.nth_exn (String.split s ~on:'=') 1 in
-  {
-    width = List.nth_exn lines 0 |> after_equals |> Int.of_string;
-    height = List.nth_exn lines 1 |> after_equals |> Int.of_string;
-    horizontal_offsets =
-      List.nth_exn lines 2 |> after_equals |> String.to_list
-      |> List.map ~f:(fun ch ->
-          match ch with '0' -> 0 | '1' -> 1 | _ -> failwith "invalid")
-      |> Array.of_list;
-    vertical_offsets =
-      List.nth_exn lines 3 |> after_equals |> String.to_list
-      |> List.map ~f:(fun ch ->
-          match ch with '0' -> 0 | '1' -> 1 | _ -> failwith "invalid")
-      |> Array.of_list;
-  }
 
 let quest3part1 l = num_isolated @@ parse_problem_part3 l
 
