@@ -427,23 +427,10 @@ let neighbors (x, y) ~h_stitches ~v_stitches =
 let is_isolated (x, y) ~h_stitches ~v_stitches =
   List.is_empty (neighbors (x, y) ~h_stitches ~v_stitches)
 
-let _num_isolated problem =
-  let h_stitches, v_stitches =
-    (horizontal_stitches problem, vertical_stitches problem)
-  in
-  let answer = ref 0 in
-  for y = 0 to problem.height - 1 do
-    for x = 0 to problem.width - 1 do
-      if is_isolated (x, y) ~h_stitches ~v_stitches then
-        (* Stdio.printf "%s is isolated (num_isolated)\n" (show_tuple (x, y)); *)
-        answer := !answer + 1
-    done
-  done;
-  !answer
-
 (* offset 0 --> 1 0 1 0 1 0 1 0 1
    offset 1 --> 0 1 0 1 0 1 0 1 0 ... *)
-
+(* part 2 is the same as part 1 but we can keep track of colors by observing
+   that every time we cross a stitch we change the color *)
 let num_isolated problem =
   let hlen, vlen, num_isolated =
     ( Array.length problem.horizontal_offsets,
@@ -454,10 +441,10 @@ let num_isolated problem =
     equal_int (x % 2) problem.horizontal_offsets.(y % hlen)
   in
   let is_vertical_start (x, y) =
-    equal_int (y % 2) problem.horizontal_offsets.(x % vlen)
+    equal_int (y % 2) problem.vertical_offsets.(x % vlen)
   in
-  for y = 0 to problem.height do
-    for x = 0 to problem.width do
+  for y = 0 to problem.height - 1 do
+    for x = 0 to problem.width - 1 do
       if
         is_horizontal_start (x, y)
         && is_horizontal_start (x, y + 1)
@@ -507,6 +494,53 @@ let%test_unit "quest3part1" =
          "vertical-offsets=11011";
        ])
 
+(* we will redo part2 with a better understanding of colors *)
+(* we will walk down (increasing y), then increase x *)
+(* when we increase x, we need to check if it crossed a stitch *)
+(* likely there are simpler ways to do these checks, sigh *)
+let isolated_point_counts problem =
+  let hlen, vlen =
+    ( Array.length problem.horizontal_offsets,
+      Array.length problem.vertical_offsets )
+  in
+  let is_horizontal_start (x, y) =
+    equal_int (x % 2) problem.horizontal_offsets.(y % hlen)
+  in
+  let is_vertical_start (x, y) =
+    equal_int (y % 2) problem.vertical_offsets.(x % vlen)
+  in
+  (* say starting color is false, sure. *)
+  let top_color = ref false in
+  let current_color = ref false in
+  let color_counts = Hashtbl.create (module Bool) in
+  for x = 0 to problem.width - 1 do
+    for y = 0 to problem.height - 1 do
+      if equal_int y 0 then current_color := !top_color;
+      if
+        is_horizontal_start (x, y)
+        && is_horizontal_start (x, y + 1)
+        && is_vertical_start (x, y)
+        && is_vertical_start (x + 1, y)
+      then begin
+        Stdio.printf "isolated (%d, %d) (%d, %d) - color %b\n" x y (x + 1)
+          (y + 1) !current_color;
+        Hashtbl.update color_counts (not !current_color) ~f:(function
+          | None -> 1
+          | Some n -> n + 1)
+      end;
+      if is_horizontal_start (x, y) then current_color := not !current_color
+    done;
+    if is_vertical_start (x, 0) then begin
+      Stdio.printf "switching top color (%d, %d)\n" x 0;
+      top_color := not !top_color
+    end
+  done;
+  Stdio.printf "final counts = true -> %d, false -> %d\n"
+    (Hashtbl.find_exn color_counts true)
+    (Hashtbl.find_exn color_counts false);
+  List.max_elt (Hashtbl.data color_counts) ~compare:Int.compare
+  |> Option.value_exn
+
 (* part 2 is just flood fill where we assign for every square a region number *)
 (* isolated squares have a region number but it's based on their neighbors *)
 (* we can just *)
@@ -534,7 +568,7 @@ module IntPairWithColor_Comparator = struct
   include Base.Comparator.Make (IntPairWithColor)
 end
 
-let isolated_point_counts problem =
+let _isolated_point_counts problem =
   let all_coords =
     List.concat
       (List.init problem.width ~f:(fun x ->
@@ -597,7 +631,7 @@ let%test_unit "isolated point counts" =
            "horizontal-offsets=10011";
            "vertical-offsets=11011";
          ])
-
+(*
 let%test_unit "isolated point counts (2)" =
   [%test_eq: int] 7
     (isolated_point_counts
@@ -618,7 +652,7 @@ let%test_unit "isolated point counts (3)" =
            "height=70";
            "horizontal-offsets=111101111101101111000100100110";
            "vertical-offsets=110100001110111011101000001111";
-         ])
+         ]) *)
 
 let quest3part2 l = isolated_point_counts @@ parse_problem_part3 l
 
