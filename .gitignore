@@ -8,3 +8,4 @@ _opam/
 .vscode/
 .lsp
 .clj-kondo
+.opam-switch

@@ -329,6 +329,11 @@ let%test_unit "quest2part3 (given, 2)" =
   [%test_eq: int] 432
     ([ "START=[0,0]"; "A=[0,0]"; "B=[80,15]"; "C=[5,30]" ] |> quest2part3)
 
+(* OK, trying to actually finish this.  isolated stitches only happen when
+   horizontal and vertical are both 1 1 or 0 0 around it
+   and colors swap every time we cross a stitch
+*)
+
 type part3problem = {
   width : int;
   height : int;
@@ -422,7 +427,7 @@ let neighbors (x, y) ~h_stitches ~v_stitches =
 let is_isolated (x, y) ~h_stitches ~v_stitches =
   List.is_empty (neighbors (x, y) ~h_stitches ~v_stitches)
 
-let num_isolated problem =
+let _num_isolated problem =
   let h_stitches, v_stitches =
     (horizontal_stitches problem, vertical_stitches problem)
   in
@@ -435,6 +440,33 @@ let num_isolated problem =
     done
   done;
   !answer
+
+(* offset 0 --> 1 0 1 0 1 0 1 0 1
+   offset 1 --> 0 1 0 1 0 1 0 1 0 ... *)
+
+let num_isolated problem =
+  let hlen, vlen, num_isolated =
+    ( Array.length problem.horizontal_offsets,
+      Array.length problem.vertical_offsets,
+      ref 0 )
+  in
+  let is_horizontal_start (x, y) =
+    equal_int (x % 2) problem.horizontal_offsets.(y % hlen)
+  in
+  let is_vertical_start (x, y) =
+    equal_int (y % 2) problem.horizontal_offsets.(x % vlen)
+  in
+  for y = 0 to problem.height do
+    for x = 0 to problem.width do
+      if
+        is_horizontal_start (x, y)
+        && is_horizontal_start (x, y + 1)
+        && is_vertical_start (x, y)
+        && is_vertical_start (x + 1, y)
+      then num_isolated := !num_isolated + 1
+    done
+  done;
+  !num_isolated
 
 let%test_unit "num_isolated" =
   [%test_eq: int] 27
