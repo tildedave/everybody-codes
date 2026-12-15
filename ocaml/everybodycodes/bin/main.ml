@@ -11,6 +11,15 @@ Stdio.print_endline
   (let argv = Sys.get_argv () in
    let lines = read_lines argv.(4) in
    match (argv.(1), argv.(2), argv.(3)) with
+   | "2024", "quest1", p ->
+       let f =
+         match p with
+         | "1" -> Y2024.Quest1.part1
+         | "2" -> Y2024.Quest1.part2
+         | "3" -> Y2024.Quest1.part3
+         | _ -> failwith "invalid"
+       in
+       Int.to_string @@ f (List.hd_exn lines)
    | "2025", "quest1", "1" -> Y2025.Quest1.part1 lines
    | "2025", "quest1", "2" -> Y2025.Quest1.part2 lines
    | "2025", "quest1", "3" -> Y2025.Quest1.part3 lines
