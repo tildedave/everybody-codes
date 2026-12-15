@@ -351,11 +351,15 @@ let parse_problem_part3 lines =
       List.nth_exn lines 2 |> after_equals |> String.to_list
       |> List.map ~f:(fun ch ->
           match ch with '0' -> 0 | '1' -> 1 | _ -> failwith "invalid")
+      (* repeat twice so repeating the pattern always returns to same color *)
+      |> (fun l -> l @ l)
       |> Array.of_list;
     vertical_offsets =
       List.nth_exn lines 3 |> after_equals |> String.to_list
       |> List.map ~f:(fun ch ->
           match ch with '0' -> 0 | '1' -> 1 | _ -> failwith "invalid")
+      (* repeat twice so repeating the pattern always returns to same color *)
+      |> (fun l -> l @ l)
       |> Array.of_list;
   }
 
@@ -409,6 +413,8 @@ let%test_unit "quest3part1" =
          "vertical-offsets=11011";
        ])
 
+let ceil_div a b = (a + b - 1) / b
+
 (* we will redo part2 with a better understanding of colors *)
 (* we will walk down (increasing y), then increase x *)
 (* when we increase x, we need to check if it crossed a stitch *)
@@ -428,8 +434,8 @@ let isolated_point_counts problem =
   let top_color = ref false in
   let current_color = ref false in
   let color_counts = Hashtbl.create (module Bool) in
-  for x = 0 to problem.width - 1 do
-    for y = 0 to problem.height - 1 do
+  for x = 0 to vlen - 1 do
+    for y = 0 to hlen - 1 do
       if equal_int y 0 then begin
         (* Stdio.printf "starting x = %d with color = %b\n" x !current_color; *)
         current_color := !top_color
@@ -440,11 +446,13 @@ let isolated_point_counts problem =
         && is_vertical_start (x, y)
         && is_vertical_start (x + 1, y)
       then begin
-        (* Stdio.printf "isolated (%d, %d) (%d, %d) - color %b\n" x y (x + 1)
-          (y + 1) !current_color; *)
+        let repeat_x, repeat_y =
+          (ceil_div (problem.width - x) vlen, ceil_div (problem.height - y) hlen)
+        in
+        (* count every isolated point within the larger grid too *)
         Hashtbl.update color_counts (not !current_color) ~f:(function
-          | None -> 1
-          | Some n -> n + 1)
+          | None -> repeat_x * repeat_y
+          | Some n -> n + (repeat_x * repeat_y))
       end;
       if is_horizontal_start (x, y + 1) then current_color := not !current_color
     done;
