@@ -85,17 +85,17 @@ let part2 l =
                 && equal_string (String.sub s ~pos:i ~len:wlen) w
               then
                 (* see if s.[i..i + wlen] is equal to this word *)
-                for n = 0 to wlen - 1 do
-                  Hash_set.add runic_symbols (i + n)
-                done
-              else if
+                for n = i to i + wlen - 1 do
+                  Hash_set.add runic_symbols n
+                done;
+              if
                 i - wlen + 1 >= 0
                 && equal_string
                      (String.sub s ~pos:(i - wlen + 1) ~len:wlen)
                      (String.rev w)
               then
-                for n = 0 to wlen - 1 do
-                  Hash_set.add runic_symbols (i - wlen + 1 + n)
+                for n = i - wlen + 1 to i do
+                  Hash_set.add runic_symbols n
                 done
               (* see if s.[i - wlen - 1 .. i] is equal to this word *))
       done;
