@@ -74,19 +74,19 @@ let part2 l =
   let total_count = ref 0 in
   List.iter strs ~f:(fun s ->
       let slen = String.length s in
-      let runic_symbols = Hashtbl.create (module Int) in
-      for i = 0 to String.length s - 1 do
+      let runic_symbols = Hash_set.create (module Int) in
+      for i = 0 to slen - 1 do
         if equal_char s.[i] ' ' then ()
         else
           List.iter words ~f:(fun w ->
               let wlen = String.length w in
               if
-                i + wlen < slen
+                i + wlen <= slen
                 && equal_string (String.sub s ~pos:i ~len:wlen) w
               then
                 (* see if s.[i..i + wlen] is equal to this word *)
                 for n = 0 to wlen - 1 do
-                  Hashtbl.set runic_symbols ~key:(i + n) ~data:1
+                  Hash_set.add runic_symbols (i + n)
                 done
               else if
                 i - wlen + 1 >= 0
@@ -95,24 +95,12 @@ let part2 l =
                      (String.rev w)
               then
                 for n = 0 to wlen - 1 do
-                  Hashtbl.set runic_symbols ~key:(i - wlen + 1 + n) ~data:1
+                  Hash_set.add runic_symbols (i - wlen + 1 + n)
                 done
               (* see if s.[i - wlen - 1 .. i] is equal to this word *))
       done;
-      total_count := !total_count + List.length (Hashtbl.keys runic_symbols));
+      total_count := !total_count + Hash_set.length runic_symbols);
   !total_count
-(* List.sum
-    (module Int)
-    ~f:(fun w ->
-      let wlen = String.length w in
-      List.sum
-        (module Int)
-        ~f:(fun s ->
-          wlen
-          * (List.count ~f:(equal_string w) (slice s wlen)
-            + List.count ~f:(equal_string w) (slice (String.rev s) wlen)))
-        strs)
-    words *)
 
 let%test_unit "part2 (given, line1)" =
   [%test_result: int]
