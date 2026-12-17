@@ -69,7 +69,7 @@ let slice s n =
 let%test_unit "slice" =
   [%test_result: string list] (slice "QAQAQ" 3) ~expect:[ "QAQ"; "AQA"; "QAQ" ]
 
-let part2 l =
+let count_runic_symbols ?(wraparound = false) l =
   let words, strs = parse_problem l in
   let total_count = ref 0 in
   List.iter strs ~f:(fun s ->
@@ -80,6 +80,50 @@ let part2 l =
         else
           List.iter words ~f:(fun w ->
               let wlen = String.length w in
+              if
+                wraparound
+                && i + wlen > slen
+                && equal_string
+                     (String.append
+                        (String.sub s ~pos:i ~len:(slen - i))
+                        (String.sub s ~pos:0 ~len:(wlen - (slen - i))))
+                     w
+              then begin
+                for n = i to slen - 1 do
+                  Hash_set.add runic_symbols n
+                done;
+                for n = 0 to wlen - slen - 1 + i do
+                  Hash_set.add runic_symbols n
+                done
+              end;
+              if wraparound && i - wlen + 1 < 0 then
+                Stdio.printf "%d %d %d %s\n"
+                  (slen - (wlen - i - 1))
+                  slen
+                  (wlen - i - 1)
+                  (String.append
+                     (String.sub s
+                        ~pos:(slen - (wlen - i - 1))
+                        ~len:(wlen - i - 1))
+                     (String.sub s ~pos:0 ~len:(i + 1)));
+              if
+                wraparound
+                && i - wlen + 1 < 0
+                && equal_string
+                     (String.append
+                        (String.sub s
+                           ~pos:(slen - (wlen - i - 1))
+                           ~len:(wlen - i - 1))
+                        (String.sub s ~pos:0 ~len:(i + 1)))
+                     (String.rev w)
+              then begin
+                for n = slen - 1 downto slen - (wlen - i - 1) do
+                  Hash_set.add runic_symbols n
+                done;
+                for n = 0 to i do
+                  Hash_set.add runic_symbols n
+                done
+              end;
               if
                 i + wlen <= slen
                 && equal_string (String.sub s ~pos:i ~len:wlen) w
@@ -101,6 +145,8 @@ let part2 l =
       done;
       total_count := !total_count + Hash_set.length runic_symbols);
   !total_count
+
+let part2 = count_runic_symbols ~wraparound:false
 
 let%test_unit "part2 (given, line1)" =
   [%test_result: int]
@@ -151,4 +197,21 @@ let%test_unit "part2 (given)" =
        ])
     ~expect:42
 
-let part3 _ = 1
+let%test_unit "wraparound (forward)" =
+  [%test_result: int]
+    (count_runic_symbols ~wraparound:true [ "WORDS:THE"; ""; "HELWORLT" ])
+    ~expect:3
+
+let%test_unit "wraparound (backwards)" =
+  [%test_result: int]
+    (count_runic_symbols ~wraparound:true
+       [ "WORDS:BAPO"; ""; "ABCDEFGHIJKLMOP" ])
+    ~expect:4
+
+let part3 = count_runic_symbols ~wraparound:true
+
+let%test_unit "part3 (given)" =
+  [%test_result: int]
+    (part3
+       [ "WORDS:THE,OWE,MES,ROD,RODEO"; ""; "HELWORLT"; "ENIGWDXL"; "TRODEOAL" ])
+    ~expect:10
