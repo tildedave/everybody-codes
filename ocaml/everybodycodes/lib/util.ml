@@ -97,12 +97,15 @@ module IntPair_Comparator = struct
   include Base.Comparator.Make (IntPair)
 end
 
-type grid = { cells : char array array; bounds : int * int }
+type 'a grid = { cells : 'a array array; bounds : int * int }
 
-let to_grid l =
-  let cells = Array.of_list l |> Array.map ~f:(fun s -> String.to_array s) in
+let parse_grid f l =
+  let cells =
+    Array.of_list l |> Array.map ~f:(fun s -> Array.map ~f (String.to_array s))
+  in
   { cells; bounds = (Array.length cells.(0), Array.length cells) }
 
+let to_grid = parse_grid Fn.id
 let grid_at grid (x, y) = grid.cells.(y).(x)
 
 let grid_at_opt grid (x, y) =
@@ -130,15 +133,16 @@ let grid_neighbors deltas g (x, y) =
     ~f:(fun (x, y) -> x >= 0 && x < xmax && y >= 0 && y < ymax)
     (List.map ~f:(fun (dx, dy) -> (dx + x, dy + y)) deltas)
 
-let grid_cardinal_neighbors =
-  grid_neighbors [ (0, 1); (1, 0); (-1, 0); (0, -1) ]
+let grid_cardinal_neighbors g =
+  grid_neighbors [ (0, 1); (1, 0); (-1, 0); (0, -1) ] g
 
-let grid_diagonal_neighbors =
-  grid_neighbors [ (1, 1); (1, -1); (-1, 1); (-1, -1) ]
+let grid_diagonal_neighbors g =
+  grid_neighbors [ (1, 1); (1, -1); (-1, 1); (-1, -1) ] g
 
-let grid_all_neighbors =
+let grid_all_neighbors g =
   grid_neighbors
     [ (0, 1); (1, 0); (-1, 0); (0, -1); (1, 1); (1, -1); (-1, 1); (-1, -1) ]
+    g
 
 let id x = x
 

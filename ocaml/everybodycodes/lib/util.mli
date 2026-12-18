@@ -36,20 +36,21 @@ module IntPair_Comparator : sig
   val comparator : (IntPair.t, comparator_witness) Base.Comparator.t
 end
 
-type grid = { cells : char array array; bounds : int * int }
+type 'a grid = { cells : 'a array array; bounds : int * int }
 
-val to_grid : string list -> grid
-val grid_foldi : grid -> f:(int * int -> 'a -> char -> 'a) -> init:'a -> 'a
-val grid_at : grid -> int * int -> char
-val grid_at_opt : grid -> int * int -> char option
-val grid_neighbors : (int * int) list -> grid -> int * int -> (int * int) list
-val grid_cardinal_neighbors : grid -> int * int -> (int * int) list
-val grid_diagonal_neighbors : grid -> int * int -> (int * int) list
-val grid_all_neighbors : grid -> int * int -> (int * int) list
-val grid_all_coords : grid -> (int * int) list
-val grid_find : grid -> f:(char -> bool) -> (int * int) option
-val grid_find_all : grid -> f:(char -> bool) -> (int * int) list
-val grid_to_alist : grid -> ((int * int) * char) list
+val to_grid : string list -> char grid
+val parse_grid : (char -> 'a) -> string list -> 'a grid
+val grid_foldi : 'a grid -> f:(int * int -> 'b -> 'a -> 'b) -> init:'b -> 'b
+val grid_at : 'a grid -> int * int -> 'a
+val grid_at_opt : 'a grid -> int * int -> 'a option
+val grid_neighbors : (int * int) list -> 'a grid -> int * int -> (int * int) list
+val grid_cardinal_neighbors : 'a grid -> int * int -> (int * int) list
+val grid_diagonal_neighbors : 'a grid -> int * int -> (int * int) list
+val grid_all_neighbors : 'a grid -> int * int -> (int * int) list
+val grid_all_coords : 'a grid -> (int * int) list
+val grid_find : 'a grid -> f:('a -> bool) -> (int * int) option
+val grid_find_all :'a  grid -> f:('a -> bool) -> (int * int) list
+val grid_to_alist : 'a grid -> ((int * int) * 'a) list
 val all_pairs : 'a list -> ('a * 'a) list
 val permutations : 'a list -> 'a list list
 val char_to_int : char -> int
