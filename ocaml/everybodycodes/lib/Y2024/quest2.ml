@@ -1,4 +1,5 @@
 open Base
+open Util
 
 let parse_problem l =
   match l with
@@ -69,7 +70,7 @@ let slice s n =
 let%test_unit "slice" =
   [%test_result: string list] (slice "QAQAQ" 3) ~expect:[ "QAQ"; "AQA"; "QAQ" ]
 
-let count_runic_symbols ?(wraparound = false) l =
+let count_runic_symbols l =
   let words, strs = parse_problem l in
   let total_count = ref 0 in
   List.iter strs ~f:(fun s ->
@@ -80,50 +81,6 @@ let count_runic_symbols ?(wraparound = false) l =
         else
           List.iter words ~f:(fun w ->
               let wlen = String.length w in
-              if
-                wraparound
-                && i + wlen > slen
-                && equal_string
-                     (String.append
-                        (String.sub s ~pos:i ~len:(slen - i))
-                        (String.sub s ~pos:0 ~len:(wlen - (slen - i))))
-                     w
-              then begin
-                for n = i to slen - 1 do
-                  Hash_set.add runic_symbols n
-                done;
-                for n = 0 to wlen - slen - 1 + i do
-                  Hash_set.add runic_symbols n
-                done
-              end;
-              if wraparound && i - wlen + 1 < 0 then
-                Stdio.printf "%d %d %d %s\n"
-                  (slen - (wlen - i - 1))
-                  slen
-                  (wlen - i - 1)
-                  (String.append
-                     (String.sub s
-                        ~pos:(slen - (wlen - i - 1))
-                        ~len:(wlen - i - 1))
-                     (String.sub s ~pos:0 ~len:(i + 1)));
-              if
-                wraparound
-                && i - wlen + 1 < 0
-                && equal_string
-                     (String.append
-                        (String.sub s
-                           ~pos:(slen - (wlen - i - 1))
-                           ~len:(wlen - i - 1))
-                        (String.sub s ~pos:0 ~len:(i + 1)))
-                     (String.rev w)
-              then begin
-                for n = slen - 1 downto slen - (wlen - i - 1) do
-                  Hash_set.add runic_symbols n
-                done;
-                for n = 0 to i do
-                  Hash_set.add runic_symbols n
-                done
-              end;
               if
                 i + wlen <= slen
                 && equal_string (String.sub s ~pos:i ~len:wlen) w
@@ -146,7 +103,7 @@ let count_runic_symbols ?(wraparound = false) l =
       total_count := !total_count + Hash_set.length runic_symbols);
   !total_count
 
-let part2 = count_runic_symbols ~wraparound:false
+let part2 = count_runic_symbols
 
 let%test_unit "part2 (given, line1)" =
   [%test_result: int]
@@ -197,18 +154,52 @@ let%test_unit "part2 (given)" =
        ])
     ~expect:42
 
-let%test_unit "wraparound (forward)" =
-  [%test_result: int]
-    (count_runic_symbols ~wraparound:true [ "WORDS:THE"; ""; "HELWORLT" ])
-    ~expect:3
+let count_grid_runic_symbols l =
+  let words, strs = parse_problem l in
+  let g = to_grid strs in
+  let xmax, _ = g.bounds in
+  let all_in_grid cl =
+    cl
+    |> List.find ~f:(fun c -> Option.is_none @@ grid_at_opt g c)
+    |> Option.is_none
+  in
+  let coord_woords cl = cl |> List.map ~f:(grid_at g) |> String.of_char_list in
+  let hset = Hash_set.create (module IntPair_Comparator) in
+  List.iter
+    ~f:(fun w ->
+      let wrev = String.rev w in
+      let wlen = String.length w in
+      List.iter
+        ~f:(fun (x, y) ->
+          let right_coords, left_coords, down_coords, up_coords =
+            ( List.init wlen ~f:(fun n -> ((x + n) % xmax, y)),
+              List.init wlen ~f:(fun n -> (mod_positive (x - n) xmax, y)),
+              List.init wlen ~f:(fun n -> (x, y + n)),
+              List.init wlen ~f:(fun n -> (x, y - n)) )
+          in
+          (* Stdio.printf "%s %s %s\n"
+            (show_tuple (x, y))
+            (coord_woords right_coords)
+            (coord_woords left_coords); *)
+          if
+            List.mem [ w; wrev ] (coord_woords right_coords) ~equal:equal_string
+          then List.iter ~f:(Hash_set.add hset) right_coords;
+          if List.mem [ w; wrev ] (coord_woords left_coords) ~equal:equal_string
+          then List.iter ~f:(Hash_set.add hset) left_coords;
+          if
+            all_in_grid up_coords
+            && List.mem [ w; wrev ] (coord_woords up_coords) ~equal:equal_string
+          then List.iter ~f:(Hash_set.add hset) up_coords;
+          if
+            all_in_grid down_coords
+            && List.mem [ w; wrev ] (coord_woords down_coords)
+                 ~equal:equal_string
+          then List.iter ~f:(Hash_set.add hset) down_coords)
+        (grid_all_coords g))
+    words;
+  Hash_set.length hset
 
-let%test_unit "wraparound (backwards)" =
-  [%test_result: int]
-    (count_runic_symbols ~wraparound:true
-       [ "WORDS:BAPO"; ""; "ABCDEFGHIJKLMOP" ])
-    ~expect:4
-
-let part3 = count_runic_symbols ~wraparound:true
+let part3 = count_grid_runic_symbols
 
 let%test_unit "part3 (given)" =
   [%test_result: int]
